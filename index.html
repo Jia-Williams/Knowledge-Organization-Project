@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>D&amp;D Beyond Library — Faceted Demo</title>
+<style>
+  :root{ --red:#8b1a1a; --gold:#c9a227; --parch:#f5ecd7; --ink:#2b2118; }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:Calibri,Arial,sans-serif;background:var(--parch);color:var(--ink);}
+  header{background:var(--red);color:#fff;padding:16px 24px;border-bottom:4px solid var(--gold);}
+  header h1{margin:0;font-size:1.4rem;letter-spacing:.5px;}
+  header p{margin:4px 0 0;font-size:.85rem;opacity:.9;}
+  .wrap{display:flex;gap:20px;padding:20px;max-width:1200px;margin:0 auto;}
+  aside{width:260px;flex:0 0 260px;background:#fffdf7;border:1px solid #d8c9a3;border-radius:8px;padding:16px;height:fit-content;position:sticky;top:16px;}
+  aside h2{font-size:.95rem;margin:0 0 8px;color:var(--red);text-transform:uppercase;letter-spacing:.5px;}
+  .facet{margin-bottom:16px;border-bottom:1px solid #e7dcc0;padding-bottom:12px;}
+  .facet:last-child{border-bottom:none;}
+  .facet label{display:block;font-size:.88rem;padding:3px 0;cursor:pointer;}
+  .facet input{margin-right:6px;}
+  #search{width:100%;padding:8px;border:1px solid #c9b98f;border-radius:6px;font-family:inherit;font-size:.9rem;margin-bottom:12px;}
+  #clear{width:100%;padding:8px;background:var(--gold);border:none;border-radius:6px;font-weight:bold;cursor:pointer;font-family:inherit;}
+  #clear:hover{background:#b8911f;}
+  main{flex:1;}
+  #count{font-size:.85rem;margin-bottom:10px;color:#6b5d45;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;}
+  .card{background:#fffdf7;border:1px solid #d8c9a3;border-radius:8px;padding:14px;box-shadow:0 2px 4px rgba(0,0,0,.06);}
+  .card h3{margin:0 0 4px;font-size:1rem;color:var(--red);}
+  .card .meta{font-size:.78rem;color:#6b5d45;margin-bottom:8px;}
+  .badges{display:flex;flex-wrap:wrap;gap:4px;}
+  .badge{background:#efe3c4;border:1px solid #d8c9a3;border-radius:12px;padding:2px 8px;font-size:.7rem;}
+  .empty{grid-column:1/-1;text-align:center;padding:40px;color:#8a7a5c;font-style:italic;}
+</style>
+</head>
+<body>
+<header>
+  <h1>D&amp;D Beyond Library — Faceted Organizing System</h1>
+  <p>Knowledge Organization project demo · filter by facet or search by title/creator</p>
+</header>
+
+<div class="wrap">
+  <aside>
+    <input id="search" type="text" placeholder="Search title or creator…">
+    <div id="facets"></div>
+    <button id="clear">Clear filters</button>
+  </aside>
+  <main>
+    <div id="count"></div>
+    <div class="grid" id="grid"></div>
+  </main>
+</div>
+
+<script>
+const data = [
+ {t:"Player's Handbook (2014)",c:"Wizards RPG Team",d:"2014",rt:"Core Rulebook",ed:"2014 5e",cf:"Player Options",cr:"Generic",lv:""},
+ {t:"Dungeon Master's Guide (2014)",c:"Wizards RPG Team",d:"2014",rt:"Core Rulebook",ed:"2014 5e",cf:"DM Tools",cr:"Generic",lv:""},
+ {t:"Monster Manual (2014)",c:"Wizards RPG Team",d:"2014",rt:"Core Rulebook",ed:"2014 5e",cf:"Monster Lore",cr:"Generic",lv:""},
+ {t:"Xanathar's Guide to Everything",c:"Wizards RPG Team",d:"2017",rt:"Rules Expansion",ed:"2014 5e",cf:"Player Options",cr:"Generic",lv:""},
+ {t:"Tasha's Cauldron of Everything",c:"Wizards RPG Team",d:"2020",rt:"Rules Expansion",ed:"2014 5e",cf:"Player Options",cr:"Generic",lv:""},
+ {t:"Curse of Strahd",c:"Wizards RPG Team",d:"2016",rt:"Adventure Module",ed:"2014 5e",cf:"Adventure",cr:"Ravenloft",lv:"Levels 1-10"},
+ {t:"Waterdeep: Dragon Heist",c:"Wizards RPG Team",d:"2018",rt:"Adventure Module",ed:"2014 5e",cf:"Adventure",cr:"Forgotten Realms",lv:"Levels 1-5"},
+ {t:"Explorer's Guide to Wildemount",c:"Matthew Mercer et al.",d:"2020",rt:"Campaign Setting",ed:"2014 5e",cf:"Setting Lore",cr:"Wildemount",lv:""},
+ {t:"Eberron: Rising from the Last War",c:"Wizards RPG Team",d:"2019",rt:"Campaign Setting",ed:"2014 5e",cf:"Setting Lore",cr:"Eberron",lv:""},
+ {t:"Spelljammer: Adventures in Space",c:"Wizards RPG Team",d:"2022",rt:"Campaign Setting",ed:"2014 5e",cf:"Setting Lore",cr:"Spelljammer",lv:""}
+];
+
+const facets = [
+ {key:"rt", label:"Resource Type"},
+ {key:"ed", label:"Rules Edition"},
+ {key:"cf", label:"Content Focus"},
+ {key:"cr", label:"Campaign Relevance"}
+];
+
+const state = {rt:new Set(),ed:new Set(),cf:new Set(),cr:new Set(),q:""};
+
+function buildFacets(){
+  const box = document.getElementById("facets");
+  facets.forEach(f=>{
+    const vals = [...new Set(data.map(r=>r[f.key]))].sort();
+    const div = document.createElement("div");
+    div.className="facet";
+    div.innerHTML = `<h2>${f.label}</h2>` + vals.map(v=>
+      `<label><input type="checkbox" data-facet="${f.key}" value="${v}">${v}</label>`
+    ).join("");
+    box.appendChild(div);
+  });
+  box.addEventListener("change", e=>{
+    if(e.target.matches("input[type=checkbox]")){
+      const k=e.target.dataset.facet;
+      e.target.checked ? state[k].add(e.target.value) : state[k].delete(e.target.value);
+      render();
+    }
+  });
+}
+
+function matches(r){
+  if(state.q && !(r.t.toLowerCase().includes(state.q) || r.c.toLowerCase().includes(state.q))) return false;
+  for(const k of ["rt","ed","cf","cr"]){
+    if(state[k].size && !state[k].has(r[k])) return false;
+  }
+  return true;
+}
+
+function render(){
+  const grid = document.getElementById("grid");
+  const rows = data.filter(matches);
+  document.getElementById("count").textContent = `${rows.length} of ${data.length} resources shown`;
+  grid.innerHTML = rows.length ? rows.map(r=>`
+    <div class="card">
+      <h3>${r.t}</h3>
+      <div class="meta">${r.c} · ${r.d}${r.lv? " · "+r.lv : ""}</div>
+      <div class="badges">
+        <span class="badge">${r.rt}</span>
+        <span class="badge">${r.ed}</span>
+        <span class="badge">${r.cf}</span>
+        <span class="badge">${r.cr}</span>
+      </div>
+    </div>`).join("")
+    : `<div class="empty">No resources match these filters. Try clearing one.</div>`;
+}
+
+document.getElementById("search").addEventListener("input", e=>{
+  state.q = e.target.value.toLowerCase().trim();
+  render();
+});
+document.getElementById("clear").addEventListener("click", ()=>{
+  state.rt.clear();state.ed.clear();state.cf.clear();state.cr.clear();state.q="";
+  document.getElementById("search").value="";
+  document.querySelectorAll("aside input[type=checkbox]").forEach(c=>c.checked=false);
+  render();
+});
+
+buildFacets();
+render();
+</script>
+</body>
+</html>
